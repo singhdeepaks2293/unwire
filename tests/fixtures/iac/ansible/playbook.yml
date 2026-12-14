@@ -1,0 +1,8 @@
+- hosts: webservers
+  roles:
+    - web
+  tasks:
+    - name: Deploy app config
+      ansible.builtin.template:
+        src: app.conf.j2
+      notify: Restart app

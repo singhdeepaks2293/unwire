@@ -1,0 +1,3 @@
+{"contract": "ghost.missing", "status": "observed", "env": "test", "trace_id": "t1"}
+{"contract": "never.static", "status": "confirmed", "env": "test"}
+not a contract line at all

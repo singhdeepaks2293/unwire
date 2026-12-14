@@ -1,0 +1,1 @@
+{"name":"sample","main":"dist/main/main.js","dependencies":{"electron":"1","react":"1"},"devDependencies":{"typescript":"1"}}
