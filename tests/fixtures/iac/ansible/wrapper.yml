@@ -1,0 +1,9 @@
+- import_playbook: playbook.yml
+- name: Firewall play
+  hosts: firewalls
+  vars_files:
+    - vars/fw.yml
+  tasks:
+    - name: Show system info
+      paloaltonetworks.panos.panos_op:
+        cmd: show system info

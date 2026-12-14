@@ -832,7 +832,7 @@ def extract_ansible(g, rel, text, ctx):
     fid = "file:" + rel
     lines = text.splitlines()
     low = rel.lower()
-    is_playbook = bool(re.search(r'^\s*-\s+hosts\s*:', text, re.M)) or "playbook" in low
+    is_playbook = bool(re.search(r'^\s*(?:-\s+)?(?:hosts|import_playbook)\s*:', text, re.M)) or "playbook" in low
     role_m = re.search(r'roles/([^/]+)/', rel)
     g.node(fid, "ansible_playbook" if is_playbook else "file", rel, "ansible", rel, 1,
            layer="deployment", start=is_playbook,
@@ -884,19 +884,39 @@ def extract_ansible(g, rel, text, ctx):
                 g.edge(current_task, nid, "ansible_notifies", f"{rel}:{i+1}", "ansible")
         m = re.search(r'(include_tasks|import_tasks|include_role|import_role|import_playbook)\s*:\s*(?:name\s*:\s*)?["\']?([A-Za-z0-9_./-]+)', line)
         if m:
-            nid = "external:ansible-include:" + m.group(2)
-            g.node(nid, "external", m.group(2), "", rel, i+1, layer="deployment",
-                   summary=f"Ansible {m.group(1)} target {m.group(2)}.")
-            g.edge(current_task or fid, nid, "ansible_includes", f"{rel}:{i+1}", "ansible")
+            if m.group(1) == "import_playbook":
+                target = m.group(2)
+                base = rel.rsplit("/", 1)[0] + "/" if "/" in rel else ""
+                trel = target if "/" in target else base + target
+                nid = "file:" + trel
+                g.node(nid, "ansible_playbook", trel, "ansible", trel, 1, layer="deployment",
+                       start=True, summary="Ansible playbook (START: run entrypoint).")
+                g.edge(fid, nid, "ansible_imports", f"{rel}:{i+1}", "ansible")
+            else:
+                nid = "external:ansible-include:" + m.group(2)
+                g.node(nid, "external", m.group(2), "", rel, i+1, layer="deployment",
+                       summary=f"Ansible {m.group(1)} target {m.group(2)}.")
+                g.edge(current_task or fid, nid, "ansible_includes", f"{rel}:{i+1}", "ansible")
+        m = re.match(r'^(\s*)vars_files\s*:', line)
+        if m: section = "vars_files"
+        elif section == "vars_files":
+            m2 = re.match(r'^\s*-\s*["\']?([A-Za-z0-9_./{}-]+)', line)
+            if m2 and "{{" not in m2.group(1):
+                nid = "external:ansible-vars-file:" + m2.group(1)
+                g.node(nid, "external", m2.group(1), "", rel, i+1, layer="deployment",
+                       summary=f"Ansible vars_files {m2.group(1)} (names only).")
+                g.edge(fid, nid, "ansible_includes", f"{rel}:{i+1}", "ansible")
+            elif re.match(r'^\s*[a-z_]+\s*:', line): section = None
         # module use inside a task -> managed thing (end/leaf)
-        m = re.match(r'^\s{4,}([a-z][a-z0-9_.]*)\s*:\s*$', line)
+        m = re.match(r'^(\s{4,})([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*){1,3}|[a-z][a-z0-9_]*)\s*:\s*$', line)
         if m and current_task:
-            mod = m.group(1).split(".")[-1]
-            if mod in ANSIBLE_MODULES:
-                nid = "external:ansible-module:" + m.group(1)
-                g.node(nid, "external", "ansible module " + m.group(1), "", rel, i+1,
+            mod = m.group(2).split(".")[-1]
+            is_fqcn = "." in m.group(2)
+            if is_fqcn or mod in ANSIBLE_MODULES:
+                nid = "external:ansible-module:" + m.group(2)
+                g.node(nid, "external", "ansible module " + m.group(2), "", rel, i+1,
                        layer="deployment", end=True,
-                       summary=f"Ansible module {m.group(1)} manages target state (end/leaf).")
+                       summary=f"Ansible module {m.group(2)} manages target state (end/leaf).")
                 g.edge(current_task, nid, "ansible_manages_via", f"{rel}:{i+1}", "ansible", "likely")
     # vars files: top-level NAMES only
     if any(s in low for s in ("group_vars", "host_vars", "/defaults/", "/vars/")):
@@ -1049,7 +1069,7 @@ def extract_iac(g, root, files, ctx):
                 stack.append("CloudFormation")
             elif extract_k8s(g, rel, text):
                 stack.append("Kubernetes")
-            elif (re.search(r'^\s*-\s+hosts\s*:', text, re.M) or "roles/" in rel
+            elif (re.search(r'^\s*(?:-\s+)?(?:hosts|import_playbook)\s*:', text, re.M) or "roles/" in rel
                   or "playbook" in rel.lower() or "group_vars" in rel or "host_vars" in rel
                   or re.search(r'^\s*(tasks|handlers|roles)\s*:', text, re.M)):
                 stack.append("Ansible"); extract_ansible(g, rel, text, ctx)

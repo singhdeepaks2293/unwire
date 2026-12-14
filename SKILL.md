@@ -200,7 +200,7 @@ C/C++/CMake entry+route patterns only (deep C/C++ is CUT).
 Contracts: Electron IPC/preload, JSON-RPC declared/called/handled,
 HTTP routes/clients, DB tiers above, spawn, env names, Docker/compose,
 event topics, constant-map registries, prefix dispatchers.
-IaC (same graph): Terraform/OpenTofu, Ansible, Kubernetes/Helm,
+IaC (same graph): Terraform/OpenTofu, Ansible (playbooks incl. import_playbook wrappers -> ansible_imports, FQCN modules e.g. paloaltonetworks.panos.* -> external module + ansible_manages_via, vars_files/include_tasks), Kubernetes/Helm,
 CloudFormation, **Pulumi** (resources, stack outputs), **CDK**
 (constructs, CfnOutput). Secrets names-only; tfstate never parsed.
 Tree-sitter: optional precision adapter, detected if already installed,

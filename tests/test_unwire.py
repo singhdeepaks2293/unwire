@@ -80,6 +80,10 @@ class UnwireIaCTest(unittest.TestCase):
         self.assertTrue(self.has("ansible_task:Install nginx","ansible_handler:Restart app","ansible_notifies"))
         self.assertIn("ansible_host:web1.example.com", self.nodes)
         self.assertIn("ansible_var:app_port", self.nodes)
+        self.assertEqual(self.nodes["file:ansible/wrapper.yml"]["kind"], "ansible_playbook")
+        self.assertTrue(self.has("file:ansible/wrapper.yml","file:ansible/playbook.yml","ansible_imports"))
+        self.assertTrue(self.has("ansible_task:Show system info","external:ansible-module:paloaltonetworks.panos.panos_op","ansible_manages_via"))
+        self.assertTrue(self.has("file:ansible/wrapper.yml","external:ansible-vars-file:vars/fw.yml","ansible_includes"))
     def test_k8s_and_secrets(self):
         self.assertIn("k8s_resource:Deployment/web", self.nodes)
         blob = (self.out/"graph.json").read_text() + (self.out/"REPORT.md").read_text()
