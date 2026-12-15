@@ -53,6 +53,42 @@ nodes as `upstream → THIS NODE → downstream`, with plain-English
 numbered steps generated from real edges only, evidence per step.
 Candidate/unresolved connections are labelled UNKNOWN / not proven.
 
+## Example output
+
+Real runs (graph outputs themselves are not published — see the
+sensitive-artifact note above):
+
+**Ansible — `PaloAltoNetworks/ansible-playbooks`**
+
+```bash
+git clone https://github.com/PaloAltoNetworks/ansible-playbooks
+python3 scripts/unwire.py ansible-playbooks --out /tmp/unwire-panos
+# open /tmp/unwire-panos/index.html
+```
+
+Result: **163 nodes / 252 edges** — all **23/23 playbooks** found
+(including `import_playbook:` wrappers like `upgrade_ha_major.yml`,
+which import the real playbooks), 91 tasks, and **37 external modules**
+(27 `paloaltonetworks.panos.*`, plus `amazon.aws.*`, `community.aws.*`
+and `ansible.builtin.*`) reached through 109 `ansible_manages_via`
+edges. Clicking a playbook shows its tasks and the PAN-OS modules they
+manage as one connected flow.
+
+**Polyglot app — Electron + Rust**
+
+On a large Electron/TypeScript + Rust codebase, Unwire produced
+**1,815 nodes / 5,950 edges** in one graph: UI, preload bridge,
+IPC/RPC contracts, Rust handlers, database access and Docker services.
+Unmatched contracts stay explicit instead of being guessed — e.g.
+194 `contract_unresolved` nodes for dynamic dispatch with no static
+handler. Clicking the `auth.login` contract shows the proven flow:
+
+```text
+src/preload/preload.ts:283  --rpc_calls-->       auth.login
+src/shared/ipc.ts:642       --rpc_declares-->    auth.login
+auth.login                  --rpc_handles_by-->  rust/src/handlers.rs:871
+```
+
 ## Explain with an LLM (optional)
 
 The graph is the truth; an LLM only explains a bounded, cited evidence
